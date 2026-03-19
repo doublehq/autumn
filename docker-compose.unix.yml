@@ -76,7 +76,6 @@ services:
       context: .
       target: workers
     volumes:
-      # Mount server source for hot reload (workers use server code)
       - ./server:/app/server
       - shared-dist:/app/shared/dist
       - server-node-modules:/app/server/node_modules
@@ -111,3 +110,4 @@ volumes:
   server-node-modules:
   vite-node-modules:
   root-node-modules:
+

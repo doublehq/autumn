@@ -21,6 +21,8 @@ COPY packages/sdk/package*.json ./packages/sdk/
 COPY packages/autumn-js/package*.json ./packages/autumn-js/
 COPY packages/openapi/package*.json ./packages/openapi/
 COPY packages/ksuid/package*.json ./packages/ksuid/
+COPY vite/vendor/ ./vite/vendor/
+COPY server/vendor/ ./server/vendor/
 
 RUN bun install
 

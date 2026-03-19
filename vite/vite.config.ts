@@ -72,6 +72,8 @@ export default defineConfig({
 			"@date-fns/utc",
 			"date-fns",
 			"@orpc/contract",
+			"@pillar-ai/react",
+			"@pillar-ai/sdk",
 		],
 	},
 

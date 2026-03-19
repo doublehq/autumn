@@ -16,10 +16,20 @@ export enum ProductItemType {
 
 export const PriceTierSchema = z
 	.object({
-		to: z.number().or(z.literal(TierInfinite)).meta({
-			description: "The maximum amount of usage for this tier.",
-			example: 100,
-		}),
+		to: z
+			.preprocess((val) => {
+				if (
+					typeof val === "string" &&
+					val !== TierInfinite &&
+					!isNaN(Number(val))
+				)
+					return Number(val);
+				return val;
+			}, z.number().or(z.literal(TierInfinite)))
+			.meta({
+				description: "The maximum amount of usage for this tier.",
+				example: 100,
+			}),
 		amount: z.number().optional().meta({
 			description: "The price of the product item for this tier.",
 			example: 10,
@@ -87,8 +97,11 @@ export const ProductItemSchema = z.object({
 	}),
 
 	included_usage: z
-		.union([z.number(), z.literal(Infinite)])
-		.nullish()
+		.preprocess((val) => {
+			if (typeof val === "string" && val !== Infinite && !isNaN(Number(val)))
+				return Number(val);
+			return val;
+		}, z.union([z.number(), z.literal(Infinite)]).nullish())
 		.meta({
 			description:
 				"The amount of usage included for this feature (per interval).",

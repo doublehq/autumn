@@ -7,6 +7,7 @@ import { BrowserRouter, Route, Routes } from "react-router";
 import { MainLayout } from "./app/layout";
 import { OnboardingLayout } from "./app/OnboardingLayout";
 import { useSession } from "./lib/auth-client";
+import { PillarHeadlessProvider } from "./views/onboarding4/pillar/PillarHeadlessProvider";
 import { identifyUser } from "./utils/posthogTracking";
 import { AdminView } from "./views/admin/AdminView";
 import { ImpersonateRedirect } from "./views/admin/ImpersonateRedirect";
@@ -54,6 +55,7 @@ export default function App() {
 		}
 	}, [data]);
 	return (
+		<PillarHeadlessProvider>
 		<BrowserRouter>
 			<Routes>
 				<Route path="/sign-in" element={<SignIn />} />
@@ -129,5 +131,6 @@ export default function App() {
 				</Route>
 			</Routes>
 		</BrowserRouter>
+		</PillarHeadlessProvider>
 	);
 }

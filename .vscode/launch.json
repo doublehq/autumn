@@ -15,7 +15,7 @@
 			"name": "Autumn: Start (Docker - Rebuild)",
 			"type": "node-terminal",
 			"request": "launch",
-			"command": "docker compose -f docker-compose.unix.yml up --build",
+			"command": "docker compose -f docker-compose.unix.yml down -v && docker builder prune -f && docker compose -f docker-compose.unix.yml build --no-cache --pull && docker compose -f docker-compose.unix.yml up",
 			"env": {
 				"PATH": "${env:HOME}/.bun/bin:${env:PATH}"
 			}
@@ -38,6 +38,53 @@
 			"env": {
 				"PATH": "${env:HOME}/.bun/bin:${env:PATH}"
 			}
+		},
+		{
+			"name": "Pillar: Sync All Tools",
+			"type": "node-terminal",
+			"request": "launch",
+			"command": "echo '--- Syncing frontend tools ---' && cd vite && npx pillar-cli sync --scan=./src && echo '--- Syncing backend tools ---' && cd ../server && npx pillar-cli sync --scan=./src",
+			"env": {
+				"PATH": "${env:HOME}/.bun/bin:${env:PATH}",
+				"PILLAR_SLUG": "${input:pillarSlug}",
+				"PILLAR_SECRET": "${input:pillarSecret}"
+			}
+		},
+		{
+			"name": "Pillar: Sync Frontend Tools",
+			"type": "node-terminal",
+			"request": "launch",
+			"command": "cd vite && npx pillar-cli sync --scan=./src",
+			"env": {
+				"PATH": "${env:HOME}/.bun/bin:${env:PATH}",
+				"PILLAR_SLUG": "${input:pillarSlug}",
+				"PILLAR_SECRET": "${input:pillarSecret}"
+			}
+		},
+		{
+			"name": "Pillar: Sync Backend Tools",
+			"type": "node-terminal",
+			"request": "launch",
+			"command": "cd server && npx pillar-cli sync --scan=./src",
+			"env": {
+				"PATH": "${env:HOME}/.bun/bin:${env:PATH}",
+				"PILLAR_SLUG": "${input:pillarSlug}",
+				"PILLAR_SECRET": "${input:pillarSecret}"
+			}
+		}
+	],
+	"inputs": [
+		{
+			"id": "pillarSlug",
+			"type": "promptString",
+			"description": "Pillar product key (slug)",
+			"default": "autumn-demo-0ba01e"
+		},
+		{
+			"id": "pillarSecret",
+			"type": "promptString",
+			"description": "Pillar sync secret",
+			"password": true
 		}
 	]
 }
