@@ -40,4 +40,4 @@ jobs:
         run: bun install
 
       - name: Build Vite
-        run: cd vite && bunx vite build
+        run: cd vite && NODE_OPTIONS="--max-old-space-size=4096" bunx vite build

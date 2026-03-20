@@ -5,6 +5,8 @@ import {
 } from "@autumn/shared";
 import { defineTool, Pillar } from "@pillar-ai/server";
 import { z } from "zod/v4";
+import { eventActions } from "@/internal/analytics/actions/eventActions.js";
+import { isTinybirdConfigured } from "@/external/tinybird/initTinybird.js";
 import { getCheckData } from "@/internal/api/check/checkUtils/getCheckData.js";
 import { getV2CheckResponse } from "@/internal/api/check/checkUtils/getV2CheckResponse.js";
 import { attach } from "@/internal/billing/v2/actions/attach/attach.js";
@@ -218,17 +220,17 @@ const lookupCustomer = defineTool({
 			allowNotFound: true,
 		});
 
-		if (!customer?.customer) return { found: false, customer_id };
+		if (!customer) return { found: false, customer_id };
 
 		return {
 			found: true,
-			customer_id: customer.customer.id,
-			name: customer.customer.name,
-			email: customer.customer.email,
-			products: customer.products.map((p) => ({
-				product_id: p.product.id,
-				product_name: p.product.name,
-				status: p.status,
+			customer_id: customer.id,
+			name: customer.name,
+			email: customer.email,
+			products: customer.customer_products.map((customerProduct) => ({
+				product_id: customerProduct.product.id,
+				product_name: customerProduct.product.name,
+				status: customerProduct.status,
 			})),
 		};
 	},
@@ -354,12 +356,12 @@ const listPlans = defineTool({
 				is_default: p.is_default,
 				group: p.group,
 				version: p.version,
-				items: p.prices.map((price) => ({
-					feature_id: price.feature_id,
-					amount: price.config?.amount,
-					interval: price.config?.interval,
-					usage_model: price.config?.usage_model,
-				})),
+			items: p.prices.map((price) => ({
+				feature_id: "feature_id" in price.config ? price.config.feature_id : null,
+				amount: "amount" in price.config ? price.config.amount : null,
+				interval: price.config.interval,
+				usage_model: "bill_when" in price.config ? price.config.type : null,
+			})),
 			})),
 		};
 	},
@@ -458,6 +460,300 @@ const getCustomerUsage = defineTool({
 		});
 
 		return response;
+	},
+});
+
+const listEventNames = defineTool({
+	name: "list_event_names",
+	description:
+		"List all tracked event/feature names in the organization, sorted by popularity. Use this to discover what usage events are being recorded.",
+	toolType: "server_side",
+	channelCompatibility: ["*"],
+	input: z.object({
+		limit: z
+			.number()
+			.optional()
+			.describe("Max number of event names to return (default: all)"),
+	}),
+	inputSchema: {
+		type: "object",
+		properties: {
+			limit: {
+				type: "number",
+				description: "Max number of event names to return (default: all)",
+			},
+		},
+	},
+	outputSchema: {
+		type: "object",
+		properties: {
+			event_names: {
+				type: "array",
+				items: {
+					type: "object",
+					properties: {
+						event_name: { type: "string" },
+						event_count: { type: "number" },
+					},
+				},
+			},
+		},
+		required: ["event_names"],
+	},
+	execute: async ({ limit }) => {
+		if (!isTinybirdConfigured()) return { event_names: [], error: "Analytics not configured (Tinybird not available)" };
+		const ctx = getPillarAutumnContext();
+		const eventNames = await eventActions.listEventNames({ ctx, limit });
+		return { event_names: eventNames };
+	},
+});
+
+const listRecentEvents = defineTool({
+	name: "list_recent_events",
+	description:
+		"List recent usage events, optionally filtered by customer and/or feature. Returns individual event records with timestamps and values.",
+	toolType: "server_side",
+	channelCompatibility: ["*"],
+	input: z.object({
+		customer_id: z
+			.string()
+			.optional()
+			.describe("Filter events to a specific customer"),
+		feature_ids: z
+			.array(z.string())
+			.optional()
+			.describe("Filter to specific feature/event names"),
+		limit: z
+			.number()
+			.optional()
+			.describe("Number of events to return (default: 20, max: 100)"),
+	}),
+	inputSchema: {
+		type: "object",
+		properties: {
+			customer_id: {
+				type: "string",
+				description: "Filter events to a specific customer",
+			},
+			feature_ids: {
+				type: "array",
+				items: { type: "string" },
+				description: "Filter to specific feature/event names",
+			},
+			limit: {
+				type: "number",
+				description: "Number of events to return (default: 20, max: 100)",
+			},
+		},
+	},
+	outputSchema: {
+		type: "object",
+		properties: {
+			events: {
+				type: "array",
+				items: {
+					type: "object",
+					properties: {
+						id: { type: "string" },
+						timestamp: { type: "number" },
+						feature_id: { type: "string" },
+						customer_id: { type: "string" },
+						value: { type: "number" },
+					},
+				},
+			},
+			total: { type: "number" },
+			has_more: { type: "boolean" },
+		},
+		required: ["events", "total", "has_more"],
+	},
+	execute: async ({ customer_id, feature_ids, limit }) => {
+		if (!isTinybirdConfigured()) return { events: [], total: 0, has_more: false, error: "Analytics not configured (Tinybird not available)" };
+		const ctx = getPillarAutumnContext();
+		const effectiveLimit = Math.min(limit ?? 20, 100);
+
+		const result = await eventActions.listEvents({
+			ctx,
+			params: {
+				customer_id,
+				feature_ids,
+				offset: 0,
+				limit: effectiveLimit,
+			},
+		});
+
+		return {
+			events: result.list,
+			total: result.total,
+			has_more: result.has_more,
+		};
+	},
+});
+
+const aggregateUsage = defineTool({
+	name: "aggregate_usage",
+	description:
+		"Get aggregated usage data over time for one or more features. Returns a time series of usage counts/values plus totals. Useful for understanding usage trends, billing cycle consumption, and identifying heavy users.",
+	toolType: "server_side",
+	channelCompatibility: ["*"],
+	input: z.object({
+		customer_id: z.string().describe("The customer ID to aggregate usage for"),
+		feature_ids: z
+			.array(z.string())
+			.describe("Feature/event names to aggregate"),
+		range: z
+			.string()
+			.optional()
+			.describe(
+				"Time range: '24h', '7d', '30d', '90d', or '1bc' for current billing cycle (default: '30d')",
+			),
+		bin_size: z
+			.string()
+			.optional()
+			.describe("Bucket size: 'hour', 'day', or 'month' (default: 'day')"),
+	}),
+	inputSchema: {
+		type: "object",
+		properties: {
+			customer_id: {
+				type: "string",
+				description: "The customer ID to aggregate usage for",
+			},
+			feature_ids: {
+				type: "array",
+				items: { type: "string" },
+				description: "Feature/event names to aggregate",
+			},
+			range: {
+				type: "string",
+				description:
+					"Time range: '24h', '7d', '30d', '90d', or '1bc' for current billing cycle (default: '30d')",
+			},
+			bin_size: {
+				type: "string",
+				description:
+					"Bucket size: 'hour', 'day', or 'month' (default: 'day')",
+			},
+		},
+		required: ["customer_id", "feature_ids"],
+	},
+	outputSchema: {
+		type: "object",
+		properties: {
+			timeseries: {
+				type: "array",
+				items: { type: "object" },
+				description: "Time-bucketed usage data with period and values",
+			},
+			totals: {
+				type: "object",
+				description:
+					"Total count and sum per feature over the entire range",
+			},
+		},
+		required: ["timeseries", "totals"],
+	},
+	execute: async ({ customer_id, feature_ids, range, bin_size }) => {
+		if (!isTinybirdConfigured()) return { timeseries: [], totals: {}, error: "Analytics not configured (Tinybird not available)" };
+		const ctx = getPillarAutumnContext();
+
+		const customer = await CusService.getFull({
+			ctx,
+			idOrInternalId: customer_id,
+			withSubs: true,
+		});
+
+		const effectiveRange = (range ?? "30d") as "24h" | "7d" | "30d" | "90d" | "1bc" | "3bc" | "last_cycle";
+		const effectiveBinSize = (bin_size ?? "day") as "hour" | "day" | "month";
+
+		const [eventsResult, totals] = await Promise.all([
+			eventActions.aggregate({
+				ctx,
+				params: {
+					aggregateAll: false,
+					interval: effectiveRange,
+					event_names: feature_ids,
+					customer_id,
+					no_count: true,
+					customer: customer ?? undefined,
+					bin_size: effectiveBinSize,
+				},
+			}),
+			eventActions.getCountAndSum({
+				ctx,
+				params: {
+					aggregateAll: false,
+					interval: effectiveRange,
+					event_names: feature_ids,
+					customer_id,
+					customer: customer ?? undefined,
+					bin_size: effectiveBinSize,
+				},
+			}),
+		]);
+
+		return {
+			timeseries: eventsResult.formatted.data,
+			totals,
+		};
+	},
+});
+
+const getCustomerBalances = defineTool({
+	name: "get_customer_balances",
+	description:
+		"Get all feature balances and flags for a customer. Shows current usage, included amounts, remaining balance, and boolean feature flags across all their subscribed products.",
+	toolType: "server_side",
+	channelCompatibility: ["*"],
+	input: z.object({
+		customer_id: z.string().describe("The customer's ID"),
+	}),
+	inputSchema: {
+		type: "object",
+		properties: {
+			customer_id: { type: "string", description: "The customer's ID" },
+		},
+		required: ["customer_id"],
+	},
+	outputSchema: {
+		type: "object",
+		properties: {
+			customer_id: { type: "string" },
+			balances: {
+				type: "object",
+				description:
+					"Map of feature_id to balance info (usage, included_usage, balance)",
+			},
+			flags: {
+				type: "object",
+				description: "Map of feature_id to boolean access flag",
+			},
+		},
+		required: ["customer_id", "balances", "flags"],
+	},
+	execute: async ({ customer_id }) => {
+		const ctx = getPillarAutumnContext();
+
+		const customer = await CusService.getFull({
+			ctx,
+			idOrInternalId: customer_id,
+			withEntities: true,
+			withSubs: true,
+			allowNotFound: true,
+		});
+
+		if (!customer) return { customer_id, balances: {}, flags: {} };
+
+		const { getApiBalances } = await import(
+			"@autumn/shared/api/customers/cusFeatures/utils/getApiBalances"
+		);
+
+		const { balances, flags } = await getApiBalances({
+			ctx,
+			fullCus: customer,
+		});
+
+		return { customer_id, balances, flags };
 	},
 });
 
@@ -860,6 +1156,10 @@ const allTools = [
 	listPlans,
 	checkFeatureAccess,
 	getCustomerUsage,
+	listEventNames,
+	listRecentEvents,
+	aggregateUsage,
+	getCustomerBalances,
 	createPlan,
 	attachCustomerToPlan,
 ];
@@ -883,7 +1183,7 @@ export const pillar = new Pillar({
 export const initPillar = async () => {
 	if (!pillarSecret) return;
 
-	await pillar.registerTools(allTools);
+	await pillar.registerTools(allTools as any);
 
 	if (!pillarEndpointUrl) {
 		console.warn(
