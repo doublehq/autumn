@@ -15,6 +15,7 @@ import { internalCusRouter } from "../internal/customers/internalCusRouter";
 import { internalDevRouter } from "../internal/dev/devRouter";
 import { consentRouter } from "../internal/misc/consent/consentRouter";
 import { feedbackRouter } from "../internal/misc/feedback/feedbackRouter";
+import { pillarConnectRouter } from "../internal/misc/pillar/connectRouter";
 import { pricingAgentRouter } from "../internal/misc/pricingAgent/pricingAgentRouter";
 import { savedViewsRouter } from "../internal/misc/savedViews/savedViewsRouter";
 import { internalOrgRouter } from "../internal/orgs/orgRouter";
@@ -41,6 +42,7 @@ internalRouter.route("/consents", consentRouter);
 internalRouter.route("/pricing-agent", pricingAgentRouter);
 internalRouter.route("/trmnl", internalTrmnlRouter);
 internalRouter.route("/feedback", feedbackRouter);
+internalRouter.route("/pillar-connect", pillarConnectRouter);
 internalRouter.route("/saved_views", savedViewsRouter);
 internalRouter.route("/query", internalAnalyticsRouter);
 
