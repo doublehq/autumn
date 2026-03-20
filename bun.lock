@@ -290,7 +290,7 @@
         "@opentelemetry/api": "^1.9.0",
         "@opentelemetry/exporter-trace-otlp-http": "^0.213.0",
         "@opentelemetry/sdk-node": "^0.202.0",
-        "@pillar-ai/server": "file:vendor/pillar-ai-server-0.1.0.tgz",
+        "@pillar-ai/server": "^0.2.0",
         "@posthog/ai": "^7.4.2",
         "@puzzmo/revenue-cat-webhook-types": "^1.1.0",
         "@react-email/components": "^0.0.42",
@@ -418,8 +418,8 @@
         "@fortawesome/free-brands-svg-icons": "^6.7.2",
         "@fortawesome/react-fontawesome": "^0.2.2",
         "@phosphor-icons/react": "^2.1.10",
-        "@pillar-ai/react": "file:vendor/pillar-ai-react-0.1.16.tgz",
-        "@pillar-ai/sdk": "file:vendor/pillar-ai-sdk-0.1.35.tgz",
+        "@pillar-ai/react": "^0.2.0",
+        "@pillar-ai/sdk": "^0.2.0",
         "@radix-ui/react-accordion": "^1.2.11",
         "@radix-ui/react-checkbox": "^1.1.4",
         "@radix-ui/react-dialog": "^1.1.15",
@@ -1306,11 +1306,11 @@
 
     "@phosphor-icons/react": ["@phosphor-icons/react@2.1.10", "", { "peerDependencies": { "react": ">= 16.8", "react-dom": ">= 16.8" } }, "sha512-vt8Tvq8GLjheAZZYa+YG/pW7HDbov8El/MANW8pOAz4eGxrwhnbfrQZq0Cp4q8zBEu8NIhHdnr+r8thnfRSNYA=="],
 
-    "@pillar-ai/react": ["@pillar-ai/react@vendor/pillar-ai-react-0.1.16.tgz", { "peerDependencies": { "@pillar-ai/sdk": "0.1.35", "react": ">=17.0.0 || >=19.0.0", "react-dom": ">=17.0.0 || >=19.0.0" } }, "sha512-9FUVDAsxhS8N7vlwjnUs6h5qqcyc0dxyrxU+toyEGlBtOYm/ZTgyyup02/t+hjGLmNr9qJeFM3WiLT5tGT8RTA=="],
+    "@pillar-ai/react": ["@pillar-ai/react@0.2.0", "", { "peerDependencies": { "@pillar-ai/sdk": ">=0.2.0", "react": ">=17.0.0 || >=19.0.0", "react-dom": ">=17.0.0 || >=19.0.0" } }, "sha512-8S1adNYGfYgwfx0dOLxqEnWjnM4aFwp9/ZtqYwONLyr3Gz4YHqM5w+ECE5ThfWkHCJteVKJxxXmt7uTzcjEweg=="],
 
-    "@pillar-ai/sdk": ["@pillar-ai/sdk@vendor/pillar-ai-sdk-0.1.35.tgz", { "dependencies": { "@opentelemetry/api": "^1.9.0", "@opentelemetry/context-zone": "^2.5.1", "@opentelemetry/core": "^2.5.1", "@opentelemetry/exporter-trace-otlp-http": "^0.212.0", "@opentelemetry/resources": "^2.5.1", "@opentelemetry/sdk-trace-base": "^2.5.1", "@opentelemetry/sdk-trace-web": "^2.5.1", "@preact/signals": "^1.3.1", "marked": "^17.0.1", "preact": "^10.25.4", "preact-iso": "^2.9.0" }, "peerDependencies": { "typescript": ">=4.7.0" }, "optionalPeers": ["typescript"], "bin": { "pillar-sync": "./dist/cli/sync.js" } }, "sha512-Q7C6XuPk/9ZEZvPgAzFumONjaKx+5L/PFLt4vHIqMfksynG0FvshPNoXNYjC0IOaP33B+U2zIkVaf+qKnhqWcA=="],
+    "@pillar-ai/sdk": ["@pillar-ai/sdk@0.2.0", "", { "dependencies": { "@opentelemetry/api": "^1.9.0", "@opentelemetry/context-zone": "^2.5.1", "@opentelemetry/core": "^2.5.1", "@opentelemetry/exporter-trace-otlp-http": "^0.212.0", "@opentelemetry/resources": "^2.5.1", "@opentelemetry/sdk-trace-base": "^2.5.1", "@opentelemetry/sdk-trace-web": "^2.5.1", "@preact/signals": "^1.3.1", "marked": "^17.0.1", "preact": "^10.25.4", "preact-iso": "^2.9.0" }, "peerDependencies": { "typescript": ">=4.7.0" }, "optionalPeers": ["typescript"], "bin": { "pillar-sync": "dist/cli/sync.js" } }, "sha512-uI8CZJdTpwU16ML1A8jiR9gpWjWiK2vGRscO38f6euU4jbQ6BN9iD53Cv04s7KOurRqiNTwoz66gLmR8VTpaaw=="],
 
-    "@pillar-ai/server": ["@pillar-ai/server@vendor/pillar-ai-server-0.1.0.tgz", { "peerDependencies": { "express": ">=4.0.0", "fastify": ">=4.0.0", "hono": ">=4.0.0", "zod": ">=3.0.0", "zod-to-json-schema": ">=3.0.0" }, "optionalPeers": ["express", "fastify", "hono", "zod", "zod-to-json-schema"] }, "sha512-BzgfEs6xFSK8UrVkY68jPVcd1NSJgPS5lpPPGq8lOukHiWxHG4ivo+W0lOE/6a1ZNQzETwfUuDlSoXgn6/l+zg=="],
+    "@pillar-ai/server": ["@pillar-ai/server@0.2.0", "", { "peerDependencies": { "express": ">=4.0.0", "fastify": ">=4.0.0", "hono": ">=4.0.0", "zod": ">=3.0.0", "zod-to-json-schema": ">=3.0.0" }, "optionalPeers": ["express", "fastify", "hono", "zod", "zod-to-json-schema"] }, "sha512-ek/vxrnIUpvkNiHn54XlcA5A0nrW8hidoSC/vk9JdFqDpoUhyQkzAcVk5s0rL/HK/Qy7YB+HlrpunGuGMPhOwA=="],
 
     "@pinojs/redact": ["@pinojs/redact@0.4.0", "", {}, "sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg=="],
 

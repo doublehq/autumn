@@ -4,7 +4,7 @@ import {
 	buildPillarAutumnContext,
 	pillarContextStore,
 } from "./pillarContext.js";
-import { pillar } from "./pillarTools.js";
+import { pillar } from "./pillarInit.js";
 
 export const pillarRouter = new Hono<HonoEnv>();
 
