@@ -200,7 +200,7 @@ const getOrCreateCustomer = defineTool({
 					type: "open_url" as const,
 					label: "View customer",
 					url: getCustomerDashboardUrl({
-						customerId: fullCustomer.id,
+						customerId: fullCustomer.id!,
 						env: ctx.env,
 					}),
 				},
