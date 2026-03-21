@@ -78,7 +78,7 @@
 			"id": "pillarSlug",
 			"type": "promptString",
 			"description": "Pillar product key (slug)",
-			"default": "autumn-demo-0ba01e"
+			"default": "autumn-demo"
 		},
 		{
 			"id": "pillarSecret",

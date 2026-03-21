@@ -343,7 +343,12 @@ const trackUsage = defineTool({
 			featureDeductions,
 		});
 
-		return result;
+		const trackedName = feature_id || event_name || "usage";
+
+		return {
+			summary: `Tracked ${value ?? 1} ${trackedName} for ${customer_id}.`,
+			data: result,
+		};
 	},
 });
 

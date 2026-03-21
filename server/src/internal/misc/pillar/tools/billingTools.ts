@@ -7,6 +7,7 @@ import { CusService } from "@/internal/customers/CusService.js";
 import { deleteCachedFullCustomer } from "@/internal/customers/cusUtils/fullCustomerCacheUtils/deleteCachedFullCustomer.js";
 import { createBillingPortalSession } from "@/internal/customers/handlers/handleBillingPortal/createBillingPortalSession.js";
 import { getPillarAutumnContext } from "../pillarContext.js";
+import { getCustomerDashboardUrl } from "../pillarFormatUtils.js";
 
 const AttachToolInputSchema = z.object({
 	customer_id: z
@@ -114,9 +115,22 @@ const attachCustomerToPlan = defineTool({
 		});
 
 		return {
-			customer_id: input.customer_id,
-			plan_id: input.plan_id,
-			attached: true,
+			summary: `Attached ${input.customer_id} to ${input.plan_id}.`,
+			data: {
+				customer_id: input.customer_id,
+				plan_id: input.plan_id,
+				attached: true,
+			},
+			actions: [
+				{
+					type: "open_url" as const,
+					label: "View customer",
+					url: getCustomerDashboardUrl({
+						customerId: input.customer_id,
+						env: ctx.env,
+					}),
+				},
+			],
 		};
 	},
 });
@@ -224,9 +238,27 @@ const updateSubscription = defineTool({
 			source: "pillar:updateSubscription",
 		});
 
+		const actionLabel = input.cancel_action === "cancel_immediately"
+			? "Cancelled"
+			: input.cancel_action === "cancel_end_of_cycle"
+				? "Scheduled cancellation for"
+				: input.cancel_action === "uncancel"
+					? "Uncancelled subscription for"
+					: "Updated subscription for";
+
 		return {
-			customer_id: input.customer_id,
-			updated: true,
+			summary: `${actionLabel} ${input.customer_id}.`,
+			data: { customer_id: input.customer_id, updated: true },
+			actions: [
+				{
+					type: "open_url" as const,
+					label: "View customer",
+					url: getCustomerDashboardUrl({
+						customerId: input.customer_id,
+						env: ctx.env,
+					}),
+				},
+			],
 		};
 	},
 });
@@ -275,8 +307,15 @@ const setupPayment = defineTool({
 		});
 
 		return {
-			customer_id: result.customer_id,
-			url: result.url,
+			summary: `Payment setup ready for ${customer_id}.`,
+			data: { customer_id: result.customer_id, url: result.url },
+			actions: [
+				{
+					type: "open_url" as const,
+					label: "Open payment setup",
+					url: result.url,
+				},
+			],
 		};
 	},
 });
@@ -332,8 +371,15 @@ const openCustomerPortal = defineTool({
 		});
 
 		return {
-			customer_id,
-			url: session.url,
+			summary: `Billing portal ready for ${customer_id}.`,
+			data: { customer_id, url: session.url },
+			actions: [
+				{
+					type: "open_url" as const,
+					label: "Open billing portal",
+					url: session.url,
+				},
+			],
 		};
 	},
 });

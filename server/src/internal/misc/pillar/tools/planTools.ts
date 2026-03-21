@@ -1,6 +1,7 @@
 import {
 	apiFeatureToDbFeature,
 	type CreateProductV2Params,
+	type UpdateProductV2Params,
 } from "@autumn/shared";
 import { defineTool } from "@pillar-ai/server";
 import { z } from "zod/v4";
@@ -19,6 +20,9 @@ import { getPillarAutumnContext } from "../pillarContext.js";
 import {
 	formatCreatePlanDetails,
 	formatCreatePlanMessage,
+	formatUpdatePlanDetails,
+	formatUpdatePlanMessage,
+	getPlanDashboardUrl,
 } from "../pillarFormatUtils.js";
 
 const listPlans = defineTool({
@@ -363,17 +367,9 @@ const createPlan = defineTool({
 			message: { type: "string" },
 			details: { type: "object" },
 			confirm_payload: { type: "object" },
-			plans_created: {
-				type: "array",
-				items: {
-					type: "object",
-					properties: {
-						id: { type: "string" },
-						name: { type: "string" },
-						created: { type: "boolean" },
-					},
-				},
-			},
+			summary: { type: "string" },
+			data: { type: "object" },
+			actions: { type: "array", items: { type: "object" } },
 		},
 	},
 	execute: async (rawConfig, pillarContext) => {
@@ -427,12 +423,16 @@ const createPlan = defineTool({
 		const results = [];
 
 		for (const product of config.products) {
-			const data = {
+			const productData = {
 				...product,
 				free_trial: product.free_trial ?? null,
 			} as CreateProductV2Params;
-			await createProduct({ ctx: enrichedCtx, data });
-			results.push({ id: product.id, name: product.name, created: true });
+			await createProduct({ ctx: enrichedCtx, data: productData });
+			results.push({
+				id: product.id,
+				name: product.name,
+				created: true,
+			});
 		}
 
 		await invalidateProductsCache({
@@ -440,24 +440,108 @@ const createPlan = defineTool({
 			env: ctx.env,
 		});
 
-		return { plans_created: results };
+		const planNames = results.map((r) => r.name).join(", ");
+
+		return {
+			summary: `Created ${results.length === 1 ? "plan" : "plans"} ${planNames}.`,
+			data: { plans_created: results },
+			actions: results.map((r) => ({
+				type: "open_url" as const,
+				label: `View ${r.name}`,
+				url: getPlanDashboardUrl({ productId: r.id, env: ctx.env }),
+			})),
+		};
 	},
 });
 
 const updatePlan = defineTool({
 	name: "update_plan",
 	description:
-		"Update an existing plan's name, add-on status, or other properties. Creates a new version if pricing items change.",
+		"Update an existing plan's metadata, pricing items, or free trial. Creates a new version if pricing items change and customers are subscribed. Always use get_plan first to see the current state.",
 	toolType: "server_side",
 	channelCompatibility: ["*"],
 	guidance:
-		"Do NOT ask for text confirmation — call the tool directly and it will present a confirmation card.",
+		"Do NOT ask for text confirmation — call the tool directly and it will present a confirmation card. When updating items, pass the COMPLETE items array (it replaces all existing items). Use get_plan first to see the current plan.",
 	input: z.object({
 		plan_id: z.string().describe("The plan ID to update"),
 		name: z.string().optional().describe("New display name"),
 		is_add_on: z.boolean().optional().describe("Whether the plan is an add-on"),
 		group: z.string().optional().describe("Plan group"),
 		archived: z.boolean().optional().describe("Archive or unarchive the plan"),
+		features: z
+			.array(
+				z.object({
+					id: z.string(),
+					name: z.string(),
+					type: z.enum([
+						"static",
+						"boolean",
+						"single_use",
+						"continuous_use",
+						"credit_system",
+					]),
+					display: z.object({
+						singular: z.string(),
+						plural: z.string(),
+					}),
+					credit_schema: z
+						.array(
+							z.object({
+								metered_feature_id: z.string(),
+								credit_cost: z.number(),
+							}),
+						)
+						.nullish(),
+				}),
+			)
+			.optional()
+			.describe(
+				"New features to create that are referenced by items. Only include features that don't already exist.",
+			),
+		items: z
+			.array(
+				z.object({
+					feature_id: z.string().nullish(),
+					feature_type: z.enum(["continuous_use", "single_use"]).nullish(),
+					included_usage: z.number().or(z.literal("inf")).nullish(),
+					interval: z
+						.enum([
+							"minute",
+							"hour",
+							"day",
+							"week",
+							"month",
+							"quarter",
+							"semi_annual",
+							"year",
+						])
+						.nullish(),
+					price: z.number().nullish(),
+					tiers: z
+						.array(
+							z.object({
+								to: z.number().or(z.literal("inf")),
+								amount: z.number(),
+							}),
+						)
+						.nullish(),
+					usage_model: z.enum(["prepaid", "pay_per_use"]).nullish(),
+					billing_units: z.number().nullish(),
+				}),
+			)
+			.optional()
+			.describe(
+				"Complete replacement items array. Replaces ALL existing items on the plan.",
+			),
+		free_trial: z
+			.object({
+				length: z.number(),
+				duration: z.enum(["day", "month", "year"]),
+				unique_fingerprint: z.boolean().default(false),
+				card_required: z.boolean().default(true),
+			})
+			.nullish()
+			.describe("Free trial config. Set to null to remove an existing trial."),
 	}),
 	inputSchema: {
 		type: "object",
@@ -473,6 +557,166 @@ const updatePlan = defineTool({
 				type: "boolean",
 				description: "Archive or unarchive the plan",
 			},
+			features: {
+				type: "array",
+				description:
+					"New features to create that are referenced by items. Only include features that don't already exist.",
+				items: {
+					type: "object",
+					properties: {
+						id: {
+							type: "string",
+							description:
+								"Unique ID for the feature (lowercase, underscores, no spaces)",
+						},
+						name: {
+							type: "string",
+							description: "Display name for the feature",
+						},
+						type: {
+							type: "string",
+							enum: [
+								"static",
+								"boolean",
+								"single_use",
+								"continuous_use",
+								"credit_system",
+							],
+							description:
+								"Type: single_use for consumables, continuous_use for allocated resources, boolean for on/off",
+						},
+						display: {
+							type: "object",
+							description:
+								"REQUIRED for metered features. Used for display like '100 messages' or '1 seat'.",
+							properties: {
+								singular: {
+									type: "string",
+									description:
+										"Singular form of the unit (e.g., 'message', 'credit')",
+								},
+								plural: {
+									type: "string",
+									description:
+										"Plural form of the unit (e.g., 'messages', 'credits')",
+								},
+							},
+							required: ["singular", "plural"],
+						},
+						credit_schema: {
+							type: "array",
+							description:
+								"Required for credit_system features. Maps metered features to credit costs.",
+							items: {
+								type: "object",
+								properties: {
+									metered_feature_id: { type: "string" },
+									credit_cost: { type: "number" },
+								},
+								required: ["metered_feature_id", "credit_cost"],
+							},
+						},
+					},
+					required: ["id", "name", "type", "display"],
+				},
+			},
+			items: {
+				type: "array",
+				description:
+					"Complete replacement items array. Replaces ALL existing items on the plan.",
+				items: {
+					type: "object",
+					properties: {
+						feature_id: {
+							type: "string",
+							description:
+								"Feature ID this item relates to. Set to null for standalone flat-fee price items.",
+						},
+						feature_type: {
+							type: "string",
+							enum: ["continuous_use", "single_use"],
+							description:
+								"Required when feature_id is set. 'continuous_use' for allocated resources, 'single_use' for consumables",
+						},
+						included_usage: {
+							description:
+								'Usage granted to the customer. Use "inf" for unlimited.',
+							oneOf: [{ type: "number" }, { type: "string", enum: ["inf"] }],
+						},
+						interval: {
+							type: "string",
+							enum: [
+								"minute",
+								"hour",
+								"day",
+								"week",
+								"month",
+								"quarter",
+								"semi_annual",
+								"year",
+							],
+							description: "Reset/billing interval",
+						},
+						price: {
+							type: "number",
+							description:
+								"Price amount. Flat fee when feature_id is null, per-unit price when feature_id is set with usage_model.",
+						},
+						tiers: {
+							type: "array",
+							description:
+								"Tiered pricing structure. Use instead of price for volume-based pricing.",
+							items: {
+								type: "object",
+								properties: {
+									to: {
+										description:
+											"Upper limit of this tier (use 'inf' for unlimited)",
+										oneOf: [
+											{ type: "number" },
+											{ type: "string", enum: ["inf"] },
+										],
+									},
+									amount: {
+										type: "number",
+										description: "Price per unit for this tier",
+									},
+								},
+								required: ["to", "amount"],
+							},
+						},
+						usage_model: {
+							type: "string",
+							enum: ["prepaid", "pay_per_use"],
+							description:
+								"prepaid or pay_per_use. Required when pricing per unit of usage.",
+						},
+						billing_units: {
+							type: "number",
+							description: "Units per price (e.g., $1 per 30 credits)",
+						},
+					},
+				},
+			},
+			free_trial: {
+				type: "object",
+				description:
+					"Free trial configuration. Set to null to remove an existing trial.",
+				properties: {
+					length: {
+						type: "number",
+						description: "Length of free trial",
+					},
+					duration: {
+						type: "string",
+						enum: ["day", "month", "year"],
+						description: "Unit: day, month, or year",
+					},
+					unique_fingerprint: { type: "boolean" },
+					card_required: { type: "boolean" },
+				},
+				required: ["length", "duration"],
+			},
 		},
 		required: ["plan_id"],
 	},
@@ -484,38 +728,86 @@ const updatePlan = defineTool({
 			message: { type: "string" },
 			details: { type: "object" },
 			confirm_payload: { type: "object" },
-			plan_id: { type: "string" },
-			updated: { type: "boolean" },
+			summary: { type: "string" },
+			data: { type: "object" },
+			actions: { type: "array", items: { type: "object" } },
 		},
 	},
 	execute: async (input, pillarContext) => {
+		const ctx = getPillarAutumnContext();
+
 		if (!pillarContext.confirmed) {
-			const details: Record<string, string> = {
-				"Plan ID": input.plan_id,
-			};
-			if (input.name) details["New name"] = input.name;
-			if (input.is_add_on !== undefined)
-				details["Add-on"] = input.is_add_on ? "Yes" : "No";
-			if (input.group) details.Group = input.group;
-			if (input.archived !== undefined)
-				details.Archived = input.archived ? "Yes" : "No";
+			const product = await ProductService.getFull({
+				db: ctx.db,
+				idOrInternalId: input.plan_id,
+				orgId: ctx.org.id,
+				env: ctx.env,
+				allowNotFound: true,
+			});
+
+			const planName = input.name ?? product?.name ?? input.plan_id;
+			const allFeatures = [...(input.features ?? [])] as Parameters<
+				typeof formatUpdatePlanDetails
+			>[0]["features"];
 
 			return {
 				confirmation_required: true,
-				title: `Update plan: ${input.plan_id}`,
-				message: `Update plan ${input.plan_id}`,
-				details,
+				title: `Update plan: ${planName}`,
+				message: formatUpdatePlanMessage({ planName, input }),
+				details: formatUpdatePlanDetails({
+					input,
+					currentPlanName: product?.name ?? input.plan_id,
+					features: allFeatures,
+				}),
 				confirm_payload: input,
 			};
 		}
 
-		const ctx = getPillarAutumnContext();
+		for (const feature of input.features ?? []) {
+			const existing = await FeatureService.get({
+				db: ctx.db,
+				id: feature.id,
+				orgId: ctx.org.id,
+				env: ctx.env,
+			});
+			if (existing) continue;
 
-		const updates: Record<string, any> = {};
-		if (input.name !== undefined) updates.name = input.name;
-		if (input.is_add_on !== undefined) updates.is_add_on = input.is_add_on;
-		if (input.group !== undefined) updates.group = input.group;
-		if (input.archived !== undefined) updates.archived = input.archived;
+			const dbFeature = apiFeatureToDbFeature({
+				apiFeature: feature as Parameters<
+					typeof apiFeatureToDbFeature
+				>[0]["apiFeature"],
+			});
+			await createFeature({
+				ctx,
+				data: {
+					id: dbFeature.id,
+					name: dbFeature.name,
+					type: dbFeature.type,
+					config: dbFeature.config,
+					event_names: dbFeature.event_names,
+				},
+			});
+		}
+
+		if (input.features?.length) {
+			const updatedFeatures = await FeatureService.list({
+				db: ctx.db,
+				orgId: ctx.org.id,
+				env: ctx.env,
+			});
+			ctx.features = updatedFeatures;
+		}
+
+		const updates: UpdateProductV2Params = {
+			...(input.name !== undefined && { name: input.name }),
+			...(input.is_add_on !== undefined && { is_add_on: input.is_add_on }),
+			...(input.group !== undefined && { group: input.group }),
+			...(input.archived !== undefined && { archived: input.archived }),
+			...(input.items !== undefined && { items: input.items }),
+			...(input.free_trial !== undefined && {
+				free_trial: input.free_trial,
+			}),
+		} as UpdateProductV2Params;
 
 		await updateProduct({
 			ctx,
@@ -529,9 +821,21 @@ const updatePlan = defineTool({
 			env: ctx.env,
 		});
 
+		const planName = input.name ?? input.plan_id;
+
 		return {
-			plan_id: input.plan_id,
-			updated: true,
+			summary: `Updated plan ${planName}.`,
+			data: { plan_id: input.plan_id, updated: true },
+			actions: [
+				{
+					type: "open_url" as const,
+					label: `View ${planName}`,
+					url: getPlanDashboardUrl({
+						productId: input.plan_id,
+						env: ctx.env,
+					}),
+				},
+			],
 		};
 	},
 });
@@ -570,8 +874,8 @@ const deletePlan = defineTool({
 			message: { type: "string" },
 			details: { type: "object" },
 			confirm_payload: { type: "object" },
-			plan_id: { type: "string" },
-			deleted: { type: "boolean" },
+			summary: { type: "string" },
+			data: { type: "object" },
 		},
 	},
 	execute: async (input, pillarContext) => {
@@ -602,8 +906,8 @@ const deletePlan = defineTool({
 		});
 
 		return {
-			plan_id: input.plan_id,
-			deleted: true,
+			summary: `Deleted plan ${input.plan_id}.`,
+			data: { plan_id: input.plan_id, deleted: true },
 		};
 	},
 });

@@ -180,8 +180,8 @@ const createFeatureTool = defineTool({
 		});
 
 		return {
-			feature_id: input.id,
-			created: true,
+			summary: `Created feature "${input.name}" (${input.id}).`,
+			data: { feature_id: input.id, created: true },
 		};
 	},
 });
@@ -244,8 +244,8 @@ const updateFeatureTool = defineTool({
 		});
 
 		return {
-			feature_id: input.feature_id,
-			updated: true,
+			summary: `Updated feature ${input.feature_id}.`,
+			data: { feature_id: input.feature_id, updated: true },
 		};
 	},
 });
@@ -303,8 +303,8 @@ const deleteFeatureTool = defineTool({
 		});
 
 		return {
-			feature_id: input.feature_id,
-			deleted: true,
+			summary: `Deleted feature ${input.feature_id}.`,
+			data: { feature_id: input.feature_id, deleted: true },
 		};
 	},
 });

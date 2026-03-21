@@ -4,6 +4,7 @@ import { customerActions } from "@/internal/customers/actions/index.js";
 import { CusSearchService } from "@/internal/customers/CusSearchService.js";
 import { CusService } from "@/internal/customers/CusService.js";
 import { getPillarAutumnContext } from "../pillarContext.js";
+import { getCustomerDashboardUrl } from "../pillarFormatUtils.js";
 
 const lookupCustomer = defineTool({
 	name: "lookup_customer",
@@ -183,14 +184,27 @@ const getOrCreateCustomer = defineTool({
 		});
 
 		return {
-			customer_id: fullCustomer.id,
-			name: fullCustomer.name,
-			email: fullCustomer.email,
-			products: fullCustomer.customer_products.map((customerProduct) => ({
-				product_id: customerProduct.product.id,
-				product_name: customerProduct.product.name,
-				status: customerProduct.status,
-			})),
+			summary: `Customer ${fullCustomer.name || fullCustomer.id} ready.`,
+			data: {
+				customer_id: fullCustomer.id,
+				name: fullCustomer.name,
+				email: fullCustomer.email,
+				products: fullCustomer.customer_products.map((customerProduct) => ({
+					product_id: customerProduct.product.id,
+					product_name: customerProduct.product.name,
+					status: customerProduct.status,
+				})),
+			},
+			actions: [
+				{
+					type: "open_url" as const,
+					label: "View customer",
+					url: getCustomerDashboardUrl({
+						customerId: fullCustomer.id,
+						env: ctx.env,
+					}),
+				},
+			],
 		};
 	},
 });
@@ -247,9 +261,21 @@ const updateCustomer = defineTool({
 			} as any,
 		});
 
+		const finalId = resultId ?? customer_id;
+
 		return {
-			customer_id: resultId ?? customer_id,
-			updated: true,
+			summary: `Updated customer ${finalId}.`,
+			data: { customer_id: finalId, updated: true },
+			actions: [
+				{
+					type: "open_url" as const,
+					label: "View customer",
+					url: getCustomerDashboardUrl({
+						customerId: finalId,
+						env: ctx.env,
+					}),
+				},
+			],
 		};
 	},
 });
@@ -319,8 +345,8 @@ const deleteCustomer = defineTool({
 		});
 
 		return {
-			customer_id: input.customer_id,
-			deleted: true,
+			summary: `Deleted customer ${input.customer_id}.`,
+			data: { customer_id: input.customer_id, deleted: true },
 		};
 	},
 });

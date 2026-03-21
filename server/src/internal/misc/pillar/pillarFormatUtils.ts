@@ -1,4 +1,27 @@
+import { AppEnv } from "@autumn/shared";
 import type { PricingConfig } from "@/internal/misc/pricingAgent/pricingAgentSchemas.js";
+
+const getDashboardBaseUrl = ({ env }: { env: AppEnv }): string => {
+	const baseUrl = process.env.CLIENT_URL || "http://localhost:3000";
+	const prefix = env === AppEnv.Sandbox ? "/sandbox" : "";
+	return `${baseUrl}${prefix}`;
+};
+
+export const getPlanDashboardUrl = ({
+	productId,
+	env,
+}: {
+	productId: string;
+	env: AppEnv;
+}): string => `${getDashboardBaseUrl({ env })}/products/${productId}`;
+
+export const getCustomerDashboardUrl = ({
+	customerId,
+	env,
+}: {
+	customerId: string;
+	env: AppEnv;
+}): string => `${getDashboardBaseUrl({ env })}/customers/${customerId}`;
 
 export const formatPrice = ({
 	amount,
@@ -146,6 +169,95 @@ export const formatCreatePlanDetails = ({
 				prefix,
 			}),
 		);
+	}
+
+	return details;
+};
+
+type UpdatePlanInput = {
+	plan_id: string;
+	name?: string;
+	is_add_on?: boolean;
+	group?: string;
+	archived?: boolean;
+	features?: PricingConfig["features"];
+	items?: PricingConfig["products"][number]["items"];
+	free_trial?: PricingConfig["products"][number]["free_trial"];
+};
+
+export const formatUpdatePlanMessage = ({
+	planName,
+	input,
+}: {
+	planName: string;
+	input: UpdatePlanInput;
+}): string => {
+	const changeParts: string[] = [];
+
+	if (input.name) changeParts.push(`rename to "${input.name}"`);
+	if (input.items) changeParts.push("update pricing items");
+	if (input.free_trial !== undefined) {
+		changeParts.push(input.free_trial ? "set free trial" : "remove free trial");
+	}
+	if (input.is_add_on !== undefined) {
+		changeParts.push(input.is_add_on ? "mark as add-on" : "mark as base plan");
+	}
+	if (input.group !== undefined) changeParts.push("change group");
+	if (input.archived !== undefined) {
+		changeParts.push(input.archived ? "archive" : "unarchive");
+	}
+
+	if (changeParts.length === 0) return `Update plan ${planName}`;
+	return `Update ${planName}: ${changeParts.join(", ")}`;
+};
+
+export const formatUpdatePlanDetails = ({
+	input,
+	currentPlanName,
+	features,
+}: {
+	input: UpdatePlanInput;
+	currentPlanName: string;
+	features: PricingConfig["features"];
+}): Record<string, string> => {
+	const details: Record<string, string> = {};
+	details.Plan = `${input.name ?? currentPlanName} (${input.plan_id})`;
+
+	if (input.name) details["New name"] = input.name;
+	if (input.is_add_on !== undefined)
+		details.Type = input.is_add_on ? "Add-on" : "Base plan";
+	if (input.group !== undefined) details.Group = input.group || "(none)";
+	if (input.archived !== undefined)
+		details.Archived = input.archived ? "Yes" : "No";
+
+	if (input.items) {
+		const pseudoProduct = {
+			id: input.plan_id,
+			name: input.name ?? currentPlanName,
+			is_add_on: input.is_add_on ?? false,
+			is_default: false,
+			group: input.group ?? "",
+			items: input.items,
+			free_trial: input.free_trial,
+		};
+
+		Object.assign(
+			details,
+			formatProductDetails({
+				product: pseudoProduct,
+				features,
+				prefix: "",
+			}),
+		);
+	} else if (input.free_trial !== undefined) {
+		if (input.free_trial) {
+			const trialCardNote =
+				input.free_trial.card_required === false ? " (no card required)" : "";
+			details["Free trial"] =
+				`${input.free_trial.length} ${input.free_trial.duration}(s)${trialCardNote}`;
+		} else {
+			details["Free trial"] = "Removed";
+		}
 	}
 
 	return details;
