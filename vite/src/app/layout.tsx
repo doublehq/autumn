@@ -26,6 +26,7 @@ import { DeployToProdDialog } from "@/views/main-sidebar/components/deploy-butto
 import { MainSidebar } from "@/views/main-sidebar/MainSidebar";
 import { MobileSidebar } from "@/views/main-sidebar/MobileSidebar";
 import { MobileTopBar } from "@/views/main-sidebar/MobileTopBar";
+import { PillarHeadlessProvider } from "@/views/onboarding4/pillar/PillarHeadlessProvider";
 import { AppContext } from "./AppContext";
 
 export function MainLayout() {
@@ -97,27 +98,29 @@ export function MainLayout() {
 			// backendUrl="http://localhost:8080"
 			includeCredentials={true}
 		>
-			<NuqsAdapter>
-				<PortalContainerContext.Provider value={containerRef}>
-					<div className="w-screen h-screen flex bg-outer-background">
-						<CustomToaster />
-						<div className="hidden sm:flex">
-							<MainSidebar />
+			<PillarHeadlessProvider>
+				<NuqsAdapter>
+					<PortalContainerContext.Provider value={containerRef}>
+						<div className="w-screen h-screen flex bg-outer-background">
+							<CustomToaster />
+							<div className="hidden sm:flex">
+								<MainSidebar />
+							</div>
+							<MobileSidebar
+								open={mobileSidebarOpen}
+								onOpenChange={setMobileSidebarOpen}
+							/>
+							<InviteNotifications />
+							<MainContent
+								containerRef={containerRef}
+								onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+							/>
+							{/* <ChatWidget /> */}
+							<CommandBar />
 						</div>
-						<MobileSidebar
-							open={mobileSidebarOpen}
-							onOpenChange={setMobileSidebarOpen}
-						/>
-						<InviteNotifications />
-						<MainContent
-							containerRef={containerRef}
-							onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-						/>
-						{/* <ChatWidget /> */}
-						<CommandBar />
-					</div>
-				</PortalContainerContext.Provider>
-			</NuqsAdapter>
+					</PortalContainerContext.Provider>
+				</NuqsAdapter>
+			</PillarHeadlessProvider>
 		</AutumnProvider>
 	);
 }

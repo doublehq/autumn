@@ -51,6 +51,7 @@
 		"@date-fns/utc": "^2.1.0",
 		"@hatchet-dev/typescript-sdk": "1.14.0",
 		"@hono-rate-limiter/redis": "^0.1.4",
+		"@pillar-ai/server": "^0.2.0",
 		"@hono/node-server": "^1.19.5",
 		"@hono/otel": "^1.1.1",
 		"@hono/zod-validator": "^0.7.3",

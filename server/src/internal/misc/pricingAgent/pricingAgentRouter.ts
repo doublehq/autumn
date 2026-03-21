@@ -52,6 +52,7 @@ Products contain an array of items. There are THREE distinct item patterns:
 2. **Free Feature Allocation** (feature grant, no price):
    \`{ feature_id: "credits", included_usage: 10000 }\`
    → Customer gets 10,000 credits included
+   For **unlimited** usage, use \`"inf"\` (the string): \`{ feature_id: "credits", included_usage: "inf" }\`
 
 3. **Metered/Usage-Based Pricing**:
    \`{ feature_id: "credits", included_usage: 10000, price: 0.01, usage_model: "pay_per_use", interval: "month" }\`
@@ -79,6 +80,8 @@ This creates: $Y/month base price that includes 1 unit, then $Y per additional u
 ## Guidelines when building the config
 
 - Refer to the Item Types section above to see examples of how to build the config.
+
+- **Unlimited usage**: To grant unlimited/infinite usage of a feature, set \`included_usage: "inf"\` (the string "inf"). NEVER use -1 or any negative number — these will be rejected. Always use the string "inf".
 
 - **Features vs Items**: Features define WHAT can be tracked (e.g., "credits"). Items define HOW that feature is granted in a product (recurring, one-time, free, paid). NEVER create duplicate features for the same underlying resource. For example, "monthly tokens" and "one-time tokens" should be the SAME feature ("tokens"), referenced by different items and intervals.
 

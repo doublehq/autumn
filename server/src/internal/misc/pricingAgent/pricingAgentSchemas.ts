@@ -123,12 +123,18 @@ const ProductItemSchema = z.object({
 		.describe(
 			"Feature ID this item relates to. Set to null for standalone flat-fee price items (e.g., subscription base price, one-time purchase price).",
 		),
+	feature_type: z
+		.enum(["continuous_use", "single_use"])
+		.nullish()
+		.describe(
+			"Required when feature_id is set. 'continuous_use' for allocated resources (seats, projects), 'single_use' for consumables (API calls, messages, credits)",
+		),
 	included_usage: z
 		.number()
 		.or(z.literal("inf"))
 		.nullish()
 		.describe(
-			"Usage granted to the customer. Use WITHOUT price for free allocations. Use WITH usage_model and price for metered pricing.",
+			'Usage granted to the customer. Use WITHOUT price for free allocations. Use WITH usage_model and price for metered pricing. Use "inf" (the string) for unlimited usage.',
 		),
 	interval: ProductItemInterval.nullish().describe("Reset/billing interval"),
 	price: z
