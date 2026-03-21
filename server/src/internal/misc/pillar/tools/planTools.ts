@@ -374,6 +374,10 @@ const createPlan = defineTool({
 	},
 	execute: async (rawConfig, pillarContext) => {
 		const config = rawConfig as PricingConfig;
+
+		if (!config.products?.length)
+			throw new Error("products array is required — include at least one product to create.");
+
 		if (!pillarContext.confirmed) {
 			const planNames = config.products.map((p) => p.name).join(", ");
 			return {
