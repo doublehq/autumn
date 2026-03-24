@@ -14,6 +14,7 @@ import { logger } from "./external/logtail/logtailUtils.js";
 import { warmupRegionalRedis } from "./external/redis/initRedis.js";
 import { createHonoApp } from "./initHono.js";
 import { otelSdk } from "./instrumentation.js";
+import { initPillar } from "./internal/misc/pillar/pillarInit.js";
 import { checkEnvVars } from "./utils/initUtils.js";
 import { startMemoryMonitor } from "./utils/memoryMonitor.js";
 
@@ -23,7 +24,7 @@ const init = async () => {
 	const app = createHonoApp();
 
 	initPgHealthMonitor({ client: clientCritical });
-	await Promise.all([warmupRegionalRedis()]);
+	await Promise.all([warmupRegionalRedis(), initPillar()]);
 
 	const PORT = process.env.SERVER_PORT
 		? Number.parseInt(process.env.SERVER_PORT)
