@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { oauthClient } from "@autumn/shared";
 import {
 	oauthProviderAuthServerMetadata,
@@ -7,6 +9,7 @@ import { httpInstrumentationMiddleware } from "@hono/otel";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { parse as parseYaml } from "yaml";
 import { autumnWebhookRouter } from "./external/autumn/autumnWebhookRouter.js";
 import { revenuecatWebhookRouter } from "./external/revenueCat/revenuecatWebhookRouter.js";
 import { stripeWebhookRouter } from "./external/stripe/stripeWebhookRouter.js";
@@ -23,6 +26,10 @@ import { internalRouter } from "./routers/internalRouter.js";
 import { publicRouter } from "./routers/publicRouter.js";
 import { auth } from "./utils/auth.js";
 import { isAllowedOrigin } from "./utils/corsOrigins.js";
+
+const openapiPath = resolve(import.meta.dir, "../../packages/openapi/openapi.yml");
+const openapiYaml = readFileSync(openapiPath, "utf-8");
+const openapiJson = JSON.stringify(parseYaml(openapiYaml));
 
 const ALLOWED_HEADERS = [
 	"app_env",
@@ -93,6 +100,15 @@ export const createHonoApp = () => {
 	app.use("*", traceEnrichMiddleware);
 
 	app.get("/", handleHealthCheck);
+
+	app.get("/openapi.yml", (c) => {
+		c.header("Content-Type", "text/yaml");
+		return c.body(openapiYaml);
+	});
+
+	app.get("/openapi.json", (c) => {
+		return c.json(JSON.parse(openapiJson));
+	});
 
 	// Public endpoint to get OAuth client name (for consent page)
 	app.get("/oauth/client/:client_id", async (c) => {
